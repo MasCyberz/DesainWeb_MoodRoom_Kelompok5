@@ -7,15 +7,34 @@
   const updateGreeting = () => {
     const greetingEl = $('#heroGreeting');
     if (!greetingEl) return;
+    let session = null;
+    try {
+      session = window.MoodAuth?.getSession?.() ?? JSON.parse(localStorage.getItem('moodroom_session') || 'null');
+    } catch (_) {
+      session = null;
+    }
+    let profile = {};
+    try {
+      profile = window.MoodAuth?.getProfile?.() || JSON.parse(localStorage.getItem('moodroom_profile') || '{}');
+    } catch (_) {
+      profile = {};
+    }
+    const callName = session ? (profile.name || session.name || session.username || 'Dimas') : 'Kawan';
     const hour = new Date().getHours();
     let text = 'Selamat Malam';
     let icon = '🌌';
     if (hour >= 4 && hour < 11) { text = 'Selamat Pagi'; icon = '☀️'; }
     else if (hour >= 11 && hour < 15) { text = 'Selamat Siang'; icon = '🌤️'; }
     else if (hour >= 15 && hour < 18) { text = 'Selamat Sore'; icon = '🌅'; }
-    greetingEl.innerHTML = `${text}, Dimas <span class="ms-1">${icon}</span>`;
+    greetingEl.textContent = `${text}, ${callName} `;
+    const iconSpan = document.createElement('span');
+    iconSpan.className = 'ms-1';
+    iconSpan.textContent = icon;
+    greetingEl.appendChild(iconSpan);
   };
   updateGreeting();
+  window.addEventListener('mrauth:ready', updateGreeting);
+  window.addEventListener('mrauth:profile-changed', updateGreeting);
 
   // Mood Catalogs
   const MOOD_DATA = [

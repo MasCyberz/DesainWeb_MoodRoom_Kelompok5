@@ -130,11 +130,13 @@
 
   <div class="toast-container position-fixed top-0 start-0 p-1" style="z-index:2000"><div id="toast" class="toast mr-toast" role="status"><div class="toast-body"><i class="bi bi-check-lg"></i><span id="toastMsg"></span></div></div></div>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/auth.js"></script>
   <script src="js/script.js"></script>
   <script>
     (() => {
       let profile = Object.assign(
         { name:'Dimasss', username:'dimas', bio:'Mengumpulkan lagu dan MoodCard sesuai suasana hati', avatar:'' },
+        (() => { try { return JSON.parse(localStorage.getItem('moodroom_session') || 'null') || {}; } catch (_) { return {}; } })(),
         window.MoodAuth?.getProfile?.() || {},
         (() => { try { return JSON.parse(localStorage.getItem('moodroom_profile') || '{}'); } catch (_) { return {}; } })()
       );
