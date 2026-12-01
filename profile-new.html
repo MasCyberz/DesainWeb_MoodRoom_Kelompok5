@@ -176,13 +176,13 @@
       const readProfile = () => {
         try {
           return Object.assign(
-            { name: '', username: '', email: '', bio: '', location: 'Indonesia', joined: '', avatar: '' },
-            JSON.parse(localStorage.getItem('moodroom_profile') || '{}') || {},
+            { name: '', username: '', email: '', bio: '', location: 'Indonesia', joined: '12 Jan 2025', avatar: '' },
+            JSON.parse(localStorage.getItem('moodroom_session') || 'null') || {},
             window.MoodAuth?.getProfile?.() || {},
-            JSON.parse(localStorage.getItem('moodroom_session') || 'null') || {}
+            JSON.parse(localStorage.getItem('moodroom_profile') || '{}') || {}
           );
         } catch (_) {
-          return { name: '', username: '', email: '', bio: '', location: 'Indonesia', joined: '', avatar: '' };
+          return { name: '', username: '', email: '', bio: '', location: 'Indonesia', joined: '12 Jan 2025', avatar: '' };
         }
       };
       let profile = readProfile();
@@ -194,24 +194,49 @@
         const meta = document.querySelector('.profile-v2-main .profile-v2-meta');
         const avatarWrap = document.querySelector('.profile-v2-main .profile-v2-avatar');
         const topAvatar = document.querySelector('.top-actions .avatar');
-        const topUser = document.querySelector('.top-actions b');
+        const topUser = document.querySelector('.top-actions .fw-bold, .top-actions b');
 
-        if (name) name.textContent = profile.name || '';
-        if (id) id.textContent = profile.username ? '@' + profile.username : '';
+        if (name) name.textContent = profile.name || profile.username || 'Dimasss';
+        if (id) id.textContent = profile.username ? '@' + profile.username : '@dimas';
         if (bio) bio.textContent = profile.bio || 'Mengumpulkan lagu dan MoodCard sesuai suasana hati';
-        if (meta) meta.textContent = `${profile.location || 'Indonesia'} · Bergabung sejak ${profile.joined || '12 Jan 2025'}`;
+        if (meta) {
+          meta.innerHTML = '';
+          const locSpan = document.createElement('span');
+          locSpan.innerHTML = '<i class="bi bi-geo-alt"></i> ';
+          locSpan.appendChild(document.createTextNode(profile.location || 'Indonesia'));
+          const dotSpan = document.createElement('span');
+          dotSpan.textContent = '·';
+          const joinSpan = document.createElement('span');
+          joinSpan.textContent = `Bergabung sejak ${profile.joined || '12 Jan 2025'}`;
+          meta.append(locSpan, dotSpan, joinSpan);
+        }
 
         // Info akun
-        document.querySelectorAll('.profile-v2-main .profile-v2-info-row').forEach(row => {
+        document.querySelectorAll('.profile-v2-right .profile-v2-info-row').forEach(row => {
           const label = row.querySelector('span');
           const strong = row.querySelector('b') || row.lastElementChild;
           if (strong && label) {
             const key = (label.textContent || '').toLowerCase();
             if (key.includes('email')) strong.textContent = profile.email || '';
             if (key.includes('username')) strong.textContent = profile.username ? '@' + profile.username : '';
-            if (key.includes('bergabung')) strong.textContent = profile.joined || '';
+            if (key.includes('bergabung')) strong.textContent = profile.joined || '12 Jan 2025';
           }
         });
+
+        const renderMainAvatar = el => {
+          if (!el) return;
+          el.innerHTML = '';
+          if (profile.avatar) {
+            const img = document.createElement('img');
+            img.src = profile.avatar;
+            img.alt = 'Foto profil';
+            el.appendChild(img);
+          } else {
+            const i = document.createElement('i');
+            i.className = 'bi bi-person-fill';
+            el.appendChild(i);
+          }
+        };
 
         const renderAvatar = el => {
           if (!el) return;
@@ -219,18 +244,17 @@
           el.classList.toggle('has-image', Boolean(profile.avatar));
           if (profile.avatar) {
             el.style.setProperty('--avatar-image', `url("${profile.avatar}")`);
-            const icon = el.querySelector('i.bi-person-fill');
-            if (icon) icon.remove();
           } else {
+            el.style.removeProperty('--avatar-image');
             const i = document.createElement('i');
             i.className = 'bi bi-person-fill';
             el.appendChild(i);
           }
         };
-        renderAvatar(avatarWrap);
+        renderMainAvatar(avatarWrap);
         document.querySelectorAll('.mobile-profile').forEach(renderAvatar);
         renderAvatar(topAvatar);
-        if (topUser) topUser.textContent = profile.username ? '@' + profile.username : '@';
+        if (topUser) topUser.textContent = profile.username ? '@' + profile.username : '@dimas';
       };
       sync();
       document.addEventListener('DOMContentLoaded', sync);

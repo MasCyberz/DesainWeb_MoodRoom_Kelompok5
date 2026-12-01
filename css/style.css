@@ -11565,6 +11565,11 @@ a.round-btn {
    }
 }
 
+body:not(.in-sirkel-room) .player .p-right #vol ~ *,
+body:not(.in-sirkel-room) #playerSheet .sheet-react {
+   display: none !important;
+}
+
 @media (min-width: 1200px) {
    .sirkel-page .layout.sirkel-chat-closed:not(.sirkel-choose-layout) {
       grid-template-columns: 240px minmax(0, 1fr) 0 !important;
@@ -12630,43 +12635,54 @@ body:not(.is-paused) .player-viz span:nth-child(5) {
 }
 
 .profile-v2-main {
-   padding: 1.25rem 1.25rem 0.5rem;
+   padding: 1.25rem 1.25rem 1.5rem;
 }
 
 .profile-v2-title {
-   margin: 0 0 12px;
+   margin: 0 0 14px;
    font-size: 1.45rem;
    font-weight: 700;
 }
 
 .profile-v2-card {
-   margin-bottom: 18px;
-   padding: 14px 16px;
-   border: 1px solid var(--line);
-   border-radius: 0.8rem;
-   background: rgba(79, 42, 132, 0.58);
+   margin-bottom: 20px;
+   padding: 20px 22px;
+   border: 1px solid var(--glass-bd);
+   border-radius: 1rem;
+   background: linear-gradient(135deg, rgba(105, 56, 178, 0.52), rgba(55, 24, 98, 0.65));
+   backdrop-filter: var(--blur);
+   -webkit-backdrop-filter: var(--blur);
+   box-shadow:
+      0 12px 32px rgba(10, 0, 30, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .profile-v2-top {
    display: flex;
-   align-items: flex-start;
-   gap: 14px;
+   align-items: center;
+   flex-wrap: wrap;
+   gap: 16px;
 }
 
 .profile-v2-avatar {
    position: relative;
    display: grid;
    place-items: center;
-   width: 76px;
-   height: 76px;
+   width: 84px;
+   height: 84px;
+   aspect-ratio: 1 / 1;
    flex: none;
    overflow: hidden;
-   border: 2px solid rgba(255, 255, 255, 0.22);
+   border: 2px solid rgba(255, 255, 255, 0.28);
    border-radius: 50%;
    background: linear-gradient(135deg, #d96fb0, #6e3ea8);
+   box-shadow: 0 8px 20px rgba(16, 4, 34, 0.42);
 }
 
 .profile-v2-avatar img {
+   position: absolute;
+   inset: 0;
+   display: block;
    width: 100%;
    height: 100%;
    object-fit: cover;
@@ -12678,8 +12694,8 @@ body:not(.is-paused) .player-viz span:nth-child(5) {
 }
 
 .profile-v2-info {
-   min-width: 0;
-   flex: 1;
+   min-width: 200px;
+   flex: 1 1 220px;
 }
 
 .profile-v2-info h3 {
@@ -12695,46 +12711,53 @@ body:not(.is-paused) .player-viz span:nth-child(5) {
 }
 
 .profile-v2-info p {
-   margin: 5px 0 8px;
-   color: rgba(255, 255, 255, 0.82);
-   font-size: 0.82rem;
+   margin: 6px 0 8px;
+   color: rgba(255, 255, 255, 0.84);
+   font-size: 0.84rem;
+   line-height: 1.45;
 }
 
 .profile-v2-meta {
    display: flex;
    flex-wrap: wrap;
    gap: 10px;
-   color: rgba(255, 255, 255, 0.62);
-   font-size: 0.72rem;
+   color: rgba(255, 255, 255, 0.68);
+   font-size: 0.74rem;
 }
 
 .profile-v2-actions {
    display: flex;
    gap: 8px;
    flex-wrap: wrap;
+   flex-shrink: 0;
+   align-self: flex-start;
 }
 
 .profile-v2-actions .btn {
-   border-radius: 0.4rem;
-   font-size: 0.72rem;
+   border-radius: 2rem;
+   padding: 0.42rem 0.95rem;
+   font-size: 0.76rem;
    font-weight: 600;
 }
 
 .profile-v2-stats {
    display: grid;
    grid-template-columns: repeat(3, 1fr);
-   margin-top: 14px;
+   gap: 10px;
+   margin-top: 16px;
+   padding-top: 14px;
+   border-top: 1px solid rgba(255, 255, 255, 0.12);
    text-align: center;
 }
 
 .profile-v2-stats b {
    display: block;
-   font-size: 1.15rem;
+   font-size: 1.2rem;
 }
 
 .profile-v2-stats span {
-   color: rgba(255, 255, 255, 0.65);
-   font-size: 0.72rem;
+   color: rgba(255, 255, 255, 0.7);
+   font-size: 0.74rem;
 }
 
 .profile-v2-section-head {
@@ -12870,23 +12893,29 @@ body:not(.is-paused) .player-viz span:nth-child(5) {
 }
 
 .profile-v2-right {
-   gap: 16px;
+   padding-bottom: 1.5rem;
 }
 
 .profile-v2-side-card {
-   border: 1px solid var(--line);
-   border-radius: 0.8rem;
-   background: rgba(79, 42, 132, 0.72);
-   padding: 14px;
+   border: 1px solid var(--glass-bd);
+   border-radius: 1rem;
+   background: rgba(75, 38, 135, 0.42);
+   backdrop-filter: var(--blur);
+   -webkit-backdrop-filter: var(--blur);
+   box-shadow:
+      0 8px 24px rgba(10, 0, 30, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+   padding: 16px;
 }
 
 .profile-v2-side-card+.profile-v2-side-card {
-   margin-top: 4px;
+   margin-top: 16px;
 }
 
 .profile-v2-side-card h2 {
    margin: 0 0 12px;
-   font-size: 1.45rem;
+   font-size: 1.05rem;
+   letter-spacing: 0.04em;
    font-weight: 700;
 }
 
@@ -13018,15 +13047,22 @@ body:not(.is-paused) .player-viz span:nth-child(5) {
    position: relative;
    display: grid;
    place-items: center;
-   width: 74px;
-   height: 74px;
-   margin-bottom: 8px;
+   width: 84px;
+   height: 84px;
+   aspect-ratio: 1 / 1;
+   flex: none;
+   margin-bottom: 10px;
+   border: 2px solid rgba(255, 255, 255, 0.24);
+   border-radius: 50%;
+   background: linear-gradient(135deg, #d96fb0, #6e3ea8);
 }
 
 .edit-profile-v2-avatar img {
+   position: absolute;
+   inset: 0;
+   display: block;
    width: 100%;
    height: 100%;
-   border: 2px solid rgba(255, 255, 255, 0.24);
    border-radius: 50%;
    object-fit: cover;
 }
@@ -13040,6 +13076,7 @@ body:not(.is-paused) .player-viz span:nth-child(5) {
    position: absolute;
    right: -2px;
    bottom: 0;
+   z-index: 2;
    display: grid;
    width: 24px;
    height: 24px;
@@ -13372,17 +13409,25 @@ body:not(.is-paused) .player-viz span:nth-child(5) {
 }
 
 .share-profile-v2-avatar {
+   position: relative;
    display: grid;
    place-items: center;
    width: 74px;
    height: 74px;
+   aspect-ratio: 1 / 1;
    flex: none;
+   overflow: hidden;
+   border: 2px solid rgba(255, 255, 255, 0.24);
+   border-radius: 50%;
+   background: linear-gradient(135deg, #d96fb0, #6e3ea8);
 }
 
 .share-profile-v2-avatar img {
+   position: absolute;
+   inset: 0;
+   display: block;
    width: 100%;
    height: 100%;
-   border: 2px solid rgba(255, 255, 255, 0.24);
    border-radius: 50%;
    object-fit: cover;
 }
@@ -14066,16 +14111,25 @@ body:not(.is-paused) .player-viz span:nth-child(5) {
 }
 
 .account-settings-v2-avatar {
+   position: relative;
    display: grid;
    place-items: center;
    width: 48px;
    height: 48px;
+   aspect-ratio: 1 / 1;
+   flex: none;
+   overflow: hidden;
+   border: 2px solid rgba(255, 255, 255, 0.24);
+   border-radius: 50%;
+   background: linear-gradient(135deg, #d96fb0, #6e3ea8);
 }
 
 .account-settings-v2-avatar img {
+   position: absolute;
+   inset: 0;
+   display: block;
    width: 100%;
    height: 100%;
-   border: 2px solid rgba(255, 255, 255, 0.24);
    border-radius: 50%;
    object-fit: cover;
 }

@@ -17,8 +17,22 @@
                     title.remove();
                 }
             });
-            sidebar.querySelectorAll('#playlists, .pl-head, .plan-badge, .premium').forEach(element => element.remove());
+            sidebar.querySelectorAll('#playlists, .pl-head, .plan-badge, .premium, .mt-auto').forEach(element => element.remove());
         }
+
+        const rightBar = document.querySelector('.mr-right');
+        if (rightBar) {
+            rightBar.querySelectorAll('.side-h, .panel').forEach(element => element.remove());
+        }
+
+        const playerRight = document.querySelector('.player .p-right');
+        if (playerRight) {
+            const volEl = playerRight.querySelector('#vol');
+            while (volEl?.nextElementSibling) {
+                volEl.nextElementSibling.remove();
+            }
+        }
+        document.querySelectorAll('#playerSheet .sheet-react').forEach(element => element.remove());
     }
 
     const $ = (s, r = document) => r.querySelector(s);
@@ -324,8 +338,9 @@
                 try {
                     return Object.assign(
                         { name: '', username: '', avatar: '' },
+                        JSON.parse(localStorage.getItem('moodroom_session') || 'null') || {},
                         window.MoodAuth?.getProfile?.() || {},
-                        JSON.parse(localStorage.getItem('moodroom_session') || 'null') || {}
+                        JSON.parse(localStorage.getItem('moodroom_profile') || '{}') || {}
                     );
                 } catch (_) { return { name: '', username: '', avatar: '' }; }
             };
@@ -354,7 +369,7 @@
             openActionMenu(profile, `
               <div class="mr-profile-modal">
                 <span class="avatar"></span>
-                <h2>@${profileData.username ? '@' + profileData.username : '@'}</h2><p class="mr-action-subtitle">Akun Gratis</p>
+                <h2>${profileData.username ? '@' + profileData.username : '@'}</h2><p class="mr-action-subtitle">Akun Gratis</p>
                 <a class="btn btn-pink w-100 rounded-pill fw-semibold" href="profile-new.html">Lihat Profil</a>
                 <a class="btn btn-outline-light w-100 rounded-pill mt-2" href="account-settings-new.html">Kelola Akun</a>
                 <button type="button" class="btn btn-dark w-100 rounded-pill mt-2" id="mrLogoutBtn">Keluar</button>
@@ -371,13 +386,30 @@
         location.href = 'login.html';
     });
 
-    // ===== Sirkel Kita Widget (Dinamis Fluktuasi Pendengar & Stream Reaksi) =====
-    $('#shareBtn')?.addEventListener('click', async () => {
-        try { await navigator.clipboard.writeText('#Kamar_Hapis'); say('Kode room disalin: #Kamar_Hapis 🔗'); } catch { say('Kode: #Kamar_Hapis'); }
-    });
-    $('#enterRoomBtn')?.addEventListener('click', e => {
-        e.preventDefault();
-        location.href = 'sirkel-sendiri.html';
+    // ===== Sirkel Kita & Sirkel Sendiri Widget (Navigasi & Share dari halaman non-sirkel) =====
+    document.addEventListener('click', async e => {
+        if (document.body.classList.contains('sirkel-page')) return;
+
+        const shareBtn = e.target.closest('#shareBtn');
+        if (shareBtn) {
+            e.preventDefault();
+            try { await navigator.clipboard.writeText('#Kamar_Hapis'); say('Kode room disalin: #Kamar_Hapis 🔗'); } catch { say('Kode: #Kamar_Hapis'); }
+            return;
+        }
+
+        const enterRoomBtn = e.target.closest('#enterRoomBtn');
+        if (enterRoomBtn) {
+            e.preventDefault();
+            location.href = 'sirkel-room.html?room=Kamar%20Hapis';
+            return;
+        }
+
+        const joinBtn = e.target.closest('#joinBtn');
+        if (joinBtn) {
+            e.preventDefault();
+            const listenersCount = $('#listeners')?.textContent?.trim() || '42';
+            location.href = `sirkel-kita.html?room=${encodeURIComponent('Nongkrong bareng hapis')}&host=${encodeURIComponent('@hapisganteng')}&song=${encodeURIComponent('Peradaban - Feast')}&listeners=${encodeURIComponent(listenersCount)}`;
+        }
     });
 
     // Simulasi live stream pendengar naik-turun halus
@@ -452,14 +484,29 @@
         { title: 'Rainy Window - Lo-fi Collective', dur: '2:48', sec: 168, grad: ['#4a7a9a', '#14304a'], cover: 'img/covers/fokus_desk.jpg', src: 'music/LoFiCollective-RainyWindow.mp3' }
     ];
 
+    const normalizeTrackStr = s => (s || '')
+        .toLowerCase()
+        .replace(/^♪\s*(playing:|sedang diputar:)?\s*/i, '')
+        .replace(/\./g, '')
+        .replace(/[·—–]/g, ' - ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
     const findTrackIdx = title => {
         if (!title) return -1;
-        const q = title.toLowerCase().trim();
-        const exact = MASTER_TRACKS.findIndex(x => x.title.toLowerCase() === q);
+        const q = normalizeTrackStr(title);
+        const exact = MASTER_TRACKS.findIndex(x => normalizeTrackStr(x.title) === q);
         if (exact !== -1) return exact;
+        const qParts = q.split(' - ').map(p => p.trim()).filter(Boolean);
         return MASTER_TRACKS.findIndex(x => {
-            const xt = x.title.toLowerCase();
-            return q.includes(xt) || q === xt.split(' - ')[0];
+            const xt = normalizeTrackStr(x.title);
+            const [xSong, xArtist = ''] = xt.split(' - ').map(p => p.trim());
+            if (q.includes(xt) || xt.includes(q)) return true;
+            if (qParts.length >= 2) {
+                const [p1, p2] = qParts;
+                if ((p1 === xSong && p2 === xArtist) || (p2 === xSong && p1 === xArtist)) return true;
+            }
+            return qParts.includes(xSong);
         });
     };
 
@@ -507,22 +554,42 @@
         return m + ':' + String(sec).padStart(2, '0');
     };
 
-    const updateTimeDisplay = () => {
+    const buildPlayerState = () => {
         const t = getCurTrack();
         const hasDur = Number.isFinite(playerAudio.duration) && playerAudio.duration > 0;
         const totalSec = hasDur ? playerAudio.duration : t.sec;
-        const totalStr = hasDur ? fmtTime(totalSec) : t.dur;
         const curSec = (pct / 100) * totalSec;
-        const curStr = fmtTime(curSec);
+        const curVol = playerAudio.muted ? 0 : Math.round((Number.isFinite(playerAudio.volume) ? playerAudio.volume : 0.7) * 10);
+        return {
+            title: playingTitle,
+            playing,
+            pct,
+            curSec,
+            totalSec,
+            curStr: fmtTime(curSec),
+            totalStr: hasDur ? fmtTime(totalSec) : t.dur,
+            volume: curVol,
+            cover: t.cover || '',
+            grad: t.grad || ['#8a6a40', '#2c1a0c']
+        };
+    };
+
+    const emitPlayerState = () => {
+        document.dispatchEvent(new CustomEvent('mr:player-state', { detail: buildPlayerState() }));
+    };
+
+    const updateTimeDisplay = () => {
+        const state = buildPlayerState();
         const timeNow = $('#timeNow');
-        if (timeNow) timeNow.textContent = `${curStr} / ${totalStr}`;
+        if (timeNow) timeNow.textContent = `${state.curStr} / ${state.totalStr}`;
         const timeCur = $('#timeCur');
         if (timeCur) {
-            timeCur.textContent = curStr;
-            if (timeCur.nextElementSibling) timeCur.nextElementSibling.textContent = totalStr;
+            timeCur.textContent = state.curStr;
+            if (timeCur.nextElementSibling) timeCur.nextElementSibling.textContent = state.totalStr;
         }
         const nowTitleEl = $('#nowTitle');
         if (nowTitleEl && nowTitleEl.textContent !== playingTitle) nowTitleEl.textContent = playingTitle;
+        emitPlayerState();
     };
 
     const loadTrackAudio = (src, initialPct = 0) => {
@@ -644,6 +711,7 @@
         document.body.classList.toggle('is-paused', !p);
         refreshCards();
         save();
+        emitPlayerState();
     };
 
     const playTitle = (t, el) => {
@@ -715,6 +783,9 @@
 
     // Pindah ke lagu berikutnya
     const nextTrack = () => {
+        if (typeof window.MR_ROOM_NEXT === 'function' && document.body.classList.contains('in-sirkel-room')) {
+            if (window.MR_ROOM_NEXT()) return;
+        }
         if ($('#shuffleBtn')?.classList.contains('on') && MASTER_TRACKS.length > 1) {
             let randIdx = currentTrackIdx;
             while (randIdx === currentTrackIdx) {
@@ -906,6 +977,7 @@
         if (muteIco) muteIco.className = 'bi ' + (clamped === 0 ? 'bi-volume-mute-fill' : clamped < 4 ? 'bi-volume-down-fill' : 'bi-volume-up-fill');
         const sMuteIco = $('#sMute i');
         if (sMuteIco) sMuteIco.className = 'bi ' + (clamped === 0 ? 'bi-volume-mute-fill' : clamped < 4 ? 'bi-volume-down-fill' : 'bi-volume-up-fill');
+        emitPlayerState();
     };
     setVol(level);
     document.addEventListener('click', e => {
@@ -1027,6 +1099,7 @@
     window.MR = {
         playlists, savePlaylists, getSongs, setSongs, addToPlaylist, removePlaylist, $, $$, say, store,
         playTitle, refreshCards, restoreMark, setPlaying, nextTrack, prevTrack, burstLikes, spawnParticle, albumCover,
+        getPlayerState: buildPlayerState, setVolume: setVol,
         isPlayingTitle: t => {
             if (!t || !playingTitle) return false;
             const a = t.toLowerCase().trim(), b = playingTitle.toLowerCase().trim();

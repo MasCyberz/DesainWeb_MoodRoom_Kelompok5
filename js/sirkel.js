@@ -50,6 +50,7 @@
 
   // Switch between views
   const showView = name => {
+    const inRoom = (name === 'sirkelRoom');
     views.forEach(id => {
       const view = document.getElementById(id);
       if (view) view.classList.toggle('d-none', id !== name);
@@ -60,10 +61,18 @@
       topline.classList.toggle('d-none', name !== 'sirkelDiscover');
     }
 
+    const layout = document.querySelector('.layout');
+    if (layout) {
+      layout.classList.toggle('sirkel-choose-layout', name === 'sirkelChoose');
+      layout.classList.toggle('sirkel-chat-closed', !inRoom);
+    }
+
     const rightSidebar = document.querySelector('.target-chat-sidebar');
     if (rightSidebar) {
-      rightSidebar.classList.toggle('d-none', name === 'sirkelChoose');
+      rightSidebar.classList.toggle('d-none', !inRoom);
     }
+
+    document.body.classList.toggle('in-sirkel-room', inRoom);
 
     document.querySelectorAll('.sirkel-tab').forEach(tab => tab.classList.remove('active'));
     if (name === 'sirkelDiscover') {
@@ -74,10 +83,218 @@
     }
 
     // When viewing sirkelRoom, synchronize state
-    if (name === 'sirkelRoom') {
-      setJoinedState(true);
+    setJoinedState(inRoom);
+  };
+
+  // Parse room song label into { title, artist, display }
+  const parseRoomSong = raw => {
+    const cleaned = (raw || '')
+      .replace(/^♪\s*(Playing:|Sedang diputar:)?\s*/i, '')
+      .replace(/^(Playing:|Sedang diputar:)\s*/i, '')
+      .trim();
+    if (!cleaned) return { title: 'Evaluasi', artist: 'Hindia', display: 'Evaluasi - Hindia' };
+    if (cleaned.includes('·') || cleaned.includes('—')) {
+      const sep = cleaned.includes('·') ? '·' : '—';
+      const parts = cleaned.split(sep).map(s => s.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        return { title: parts.slice(1).join(' '), artist: parts[0], display: `${parts.slice(1).join(' ')} - ${parts[0]}` };
+      }
+    }
+    const dashParts = cleaned.split(' - ').map(s => s.trim()).filter(Boolean);
+    if (dashParts.length >= 2) {
+      return { title: dashParts[0], artist: dashParts.slice(1).join(' - '), display: `${dashParts[0]} - ${dashParts.slice(1).join(' - ')}` };
+    }
+    return { title: cleaned, artist: 'MoodRoom', display: cleaned };
+  };
+
+  const syncRoomPlayerUI = state => {
+    if (!state) return;
+    const dashParts = (state.title || '').split(' - ').map(s => s.trim());
+    const songTitle = dashParts[0] || state.title || 'Evaluasi';
+    const songArtist = dashParts.slice(1).join(' - ') || 'MoodRoom Artist';
+
+    const trackTitleEl = document.getElementById('roomTrackTitle');
+    if (trackTitleEl) trackTitleEl.textContent = songTitle;
+
+    const trackArtistEl = document.getElementById('roomTrackArtist');
+    if (trackArtistEl) trackArtistEl.textContent = songArtist;
+
+    const liveNowEl = document.getElementById('liveRoomNowPlaying');
+    if (liveNowEl) liveNowEl.textContent = `♪ ${songTitle} · ${songArtist}`;
+
+    const roomPlayBtn = document.getElementById('roomPlay');
+    if (roomPlayBtn) {
+      roomPlayBtn.innerHTML = state.playing
+        ? '<i class="bi bi-pause-fill"></i> Jeda'
+        : '<i class="bi bi-play-fill"></i> Putar';
+    }
+
+    const progSpan = document.querySelector('.room-track-progress span');
+    if (progSpan) progSpan.style.width = `${Math.max(0, Math.min(100, Number(state.pct) || 0))}%`;
+
+    const timesEl = document.querySelector('.room-track-times');
+    if (timesEl) {
+      timesEl.innerHTML = `<small>${state.curStr || '0:00'}</small><small>${state.totalStr || '3:31'}</small>`;
+    }
+
+    const volEl = document.querySelector('.room-volume');
+    if (volEl) {
+      const volPct = Math.max(0, Math.min(100, (Number(state.volume) || 0) * 10));
+      volEl.innerHTML = `<i class="bi bi-volume-${volPct === 0 ? 'mute' : 'up'}"></i> ${volPct}% · Volume saya`;
+    }
+
+    const coverEl = document.querySelector('.room-album-cover');
+    if (coverEl) {
+      if (state.cover) {
+        coverEl.style.background = `url('${state.cover}') center/cover no-repeat`;
+        coverEl.querySelectorAll('span, i').forEach(el => el.classList.add('d-none'));
+      } else {
+        coverEl.style.background = '';
+        coverEl.querySelectorAll('span, i').forEach(el => el.classList.remove('d-none'));
+      }
     }
   };
+
+  const updateQueueSummary = () => {
+    const list = document.getElementById('roomRequestList');
+    if (!list) return;
+    const rows = [...list.querySelectorAll('.room-request-row')];
+    const playingCount = rows.filter(r => r.classList.contains('is-playing')).length;
+    const acceptedCount = rows.filter(r => !r.classList.contains('is-playing') && r.querySelector('.room-request-status')?.classList.contains('accepted')).length;
+    const waitingCount = rows.filter(r => !r.classList.contains('is-playing') && r.querySelector('.room-request-status')?.classList.contains('waiting')).length;
+
+    const pEl = document.getElementById('queuePlayingCount');
+    if (pEl) pEl.textContent = `${playingCount} diputar`;
+    const aEl = document.getElementById('queueAcceptedCount');
+    if (aEl) aEl.textContent = `${acceptedCount} diterima`;
+    const summaryP = pEl?.closest('p');
+    if (summaryP && aEl) {
+      summaryP.innerHTML = `<b id="queuePlayingCount">${playingCount} diputar</b> · <b id="queueAcceptedCount">${acceptedCount} diterima</b> · ${waitingCount} menunggu persetujuan`;
+    }
+  };
+
+  const promoteRowToPlaying = row => {
+    const list = document.getElementById('roomRequestList');
+    if (!list || !row) return null;
+
+    const prevPlaying = list.querySelector('.room-request-row.is-playing');
+    if (prevPlaying && prevPlaying !== row) {
+      prevPlaying.classList.remove('is-playing');
+      const prevStatus = prevPlaying.querySelector('.room-request-status');
+      if (prevStatus) {
+        prevStatus.className = 'room-request-status accepted';
+        prevStatus.innerHTML = '<i class="bi bi-check-circle"></i> Selesai · Antre ulang';
+      }
+      const prevActions = prevPlaying.querySelector('.room-request-actions');
+      if (prevActions) {
+        prevActions.innerHTML = '<button type="button" class="btn btn-pink btn-xs queue-advance">Majukan</button>';
+      }
+      list.appendChild(prevPlaying);
+    }
+
+    row.classList.add('is-playing');
+    const avatarText = row.querySelector('.room-request-avatar')?.textContent?.trim() || 'MR';
+    const metaText = row.querySelector('.room-request-song span')?.textContent || '';
+    const requesterMatch = metaText.match(/@[A-Za-z0-9_.]+/);
+    const requester = requesterMatch ? requesterMatch[0] : '@host';
+
+    const statusEl = row.querySelector('.room-request-status');
+    if (statusEl) {
+      statusEl.className = 'room-request-status';
+      statusEl.innerHTML = `<i class="bi bi-soundwave"></i> Giliran ${escapeHtml(requester)}`;
+    }
+    const actionsEl = row.querySelector('.room-request-actions');
+    if (actionsEl) {
+      actionsEl.innerHTML = '<span class="room-playing-label">Diputar</span>';
+    }
+    if (list.firstElementChild !== row) {
+      list.prepend(row);
+    }
+
+    const turnLabel = document.querySelector('.room-turn-label');
+    if (turnLabel) {
+      turnLabel.innerHTML = `<span>${escapeHtml(avatarText)}</span> Giliran ${escapeHtml(requester)}`;
+    }
+
+    const boldEl = row.querySelector('.room-request-song b');
+    const songTitle = boldEl?.childNodes?.[0]?.textContent?.trim() || row.dataset.song || '';
+    const songArtist = boldEl?.querySelector('small')?.textContent?.replace(/^[—–-]\s*/, '').trim() || '';
+    updateQueueSummary();
+    return songArtist ? `${songTitle} - ${songArtist}` : songTitle;
+  };
+
+  const syncRoomQueueForActiveSong = (rawSong, hostLabel = '@host') => {
+    const list = document.getElementById('roomRequestList');
+    if (!list) return;
+    const parsed = parseRoomSong(rawSong);
+    const rows = [...list.querySelectorAll('.room-request-row')];
+    const match = rows.find(r => (r.dataset.song || '').toLowerCase().trim() === parsed.title.toLowerCase().trim());
+    if (match) {
+      promoteRowToPlaying(match);
+      return;
+    }
+    const playingRow = list.querySelector('.room-request-row.is-playing') || rows[0];
+    if (!playingRow) return;
+    const cleanHost = (hostLabel || '@host').replace(/^Host:\s*/i, '').trim();
+    const avatarInitial = cleanHost.replace(/^@/, '').substring(0, 2).toUpperCase() || 'HO';
+    playingRow.dataset.song = parsed.title;
+    const avatarEl = playingRow.querySelector('.room-request-avatar');
+    if (avatarEl) avatarEl.textContent = avatarInitial;
+    const songEl = playingRow.querySelector('.room-request-song');
+    if (songEl) {
+      songEl.innerHTML = `<b>${escapeHtml(parsed.title)} <small>— ${escapeHtml(parsed.artist)}</small></b><span>Diputar oleh ${escapeHtml(cleanHost)} · LIVE</span>`;
+    }
+    const statusEl = playingRow.querySelector('.room-request-status');
+    if (statusEl) {
+      statusEl.className = 'room-request-status';
+      statusEl.innerHTML = `<i class="bi bi-soundwave"></i> Giliran ${escapeHtml(cleanHost)}`;
+    }
+    const turnLabel = document.querySelector('.room-turn-label');
+    if (turnLabel) {
+      turnLabel.innerHTML = `<span>${escapeHtml(avatarInitial)}</span> Giliran ${escapeHtml(cleanHost)}`;
+    }
+    updateQueueSummary();
+  };
+
+  const playNextFromRoomQueue = () => {
+    const list = document.getElementById('roomRequestList');
+    if (!list) return false;
+    const nextRow = list.querySelector('.room-request-row:not(.is-playing) .room-request-status.accepted')?.closest('.room-request-row');
+    if (!nextRow) return false;
+    const songDisplay = promoteRowToPlaying(nextRow);
+    if (!songDisplay) return false;
+    playRoomTrack(songDisplay);
+    say(`Memutar berikutnya di room: ${songDisplay} ⏭️`);
+    return true;
+  };
+
+  window.MR_ROOM_NEXT = playNextFromRoomQueue;
+
+  const playRoomTrack = rawSong => {
+    const parsed = parseRoomSong(rawSong);
+    if (window.MR && typeof window.MR.playTitle === 'function') {
+      window.MR.playTitle(parsed.display);
+      if (typeof window.MR.getPlayerState === 'function') {
+        syncRoomPlayerUI(window.MR.getPlayerState());
+      }
+    } else {
+      syncRoomPlayerUI({
+        title: parsed.display,
+        playing: false,
+        pct: 0,
+        curStr: '0:00',
+        totalStr: '3:31',
+        volume: 7,
+        cover: ''
+      });
+    }
+  };
+
+  document.addEventListener('mr:player-state', event => {
+    if (document.body.classList.contains('in-sirkel-room')) {
+      syncRoomPlayerUI(event.detail);
+    }
+  });
 
   // Sync Room Information in Right Sidebar
   const syncRoomInfo = (name, host, avatar, nowPlaying, listeners) => {
@@ -335,6 +552,7 @@
 
   // Toggle chat via player or global event
   document.addEventListener('mr:chat-toggle', () => {
+    if (!document.body.classList.contains('in-sirkel-room')) return;
     const layout = document.querySelector('.layout');
     if (layout) {
       layout.classList.toggle('sirkel-chat-closed');
@@ -387,9 +605,19 @@
       const host = card?.querySelector('.target-hostline b')?.textContent || '@host';
       const avatar = card?.querySelector('.target-host-avatar')?.textContent || 'BU';
       const playing = card?.querySelector('.target-room-info span:last-child')?.textContent || '♪ Playing';
+      const listenersText = card?.querySelector('.target-room-info span:first-child')?.textContent || '42';
+      const listenersCount = listenersText.match(/\d+/)?.[0] || '42';
 
-      syncRoomInfo(room, host, avatar, playing, '42');
+      syncRoomInfo(room, host, avatar, playing, listenersCount);
+      const roomCodeEl = document.getElementById('roomCodeLabel');
+      if (roomCodeEl) roomCodeEl.textContent = '#' + room.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const ownerEl = document.getElementById('roomOwnerLabel');
+      if (ownerEl) ownerEl.textContent = host;
+      const memberMetaEl = document.getElementById('roomMemberMeta');
+      if (memberMetaEl) memberMetaEl.textContent = `${listenersCount} Pendengar`;
+      syncRoomQueueForActiveSong(playing, host);
       showView('sirkelRoom');
+      playRoomTrack(playing);
       return;
     }
 
@@ -397,11 +625,19 @@
     const openRoomBtn = event.target.closest('.open-room');
     if (openRoomBtn) {
       const room = openRoomBtn.dataset.room || 'Kost Mamang';
+      const card = openRoomBtn.closest('.private-dashboard-card');
+      const cardSong = card?.querySelector('.private-queue-strip small')?.textContent || 'Sedang diputar: Hindia — Evaluasi';
+      const cardOwner = (card?.querySelector('.private-owner-line')?.textContent || 'Pemilik: @dimas (kamu)').replace(/^Pemilik:\s*/i, '');
+      const cardCode = (card?.querySelector('.private-code-line b')?.textContent || 'Kode: #KOST-MAMANG').replace(/^Kode:\s*/i, '');
+      const cardMembers = card?.querySelector('.private-members small')?.textContent || '4 Member';
+      const parsed = parseRoomSong(cardSong);
+
       if (fileName === 'sirkel-room.html') {
-        syncRoomInfo(room, 'Host: @dimas (kamu)', 'KM', 'Evaluasi · Hindia', '4');
+        syncRoomInfo(room, `Host: ${cardOwner}`, room.substring(0, 2).toUpperCase(), `${parsed.title} · ${parsed.artist}`, cardMembers.match(/\d+/)?.[0] || '4');
+        playRoomTrack(parsed.display);
         say(`Membuka room ${room}`);
       } else {
-        location.href = `sirkel-room.html?room=${encodeURIComponent(room)}`;
+        location.href = `sirkel-room.html?room=${encodeURIComponent(room)}&song=${encodeURIComponent(parsed.display)}&host=${encodeURIComponent(cardOwner)}&code=${encodeURIComponent(cardCode)}&members=${encodeURIComponent(cardMembers)}`;
       }
       return;
     }
@@ -436,9 +672,13 @@
     const leaveBtn = event.target.closest('#leaveRoom');
     if (leaveBtn) {
       say('Keluar dari room...');
-      setTimeout(() => {
-        location.href = 'sirkel-sendiri.html';
-      }, 300);
+      if (isRoomPage) {
+        setTimeout(() => {
+          location.href = 'sirkel-sendiri.html';
+        }, 300);
+      } else {
+        showView('sirkelDiscover');
+      }
       return;
     }
 
@@ -458,9 +698,11 @@
 
     const roomNextBtn = event.target.closest('#roomNext');
     if (roomNextBtn) {
-      const mainNextBtn = document.getElementById('nextBtn');
-      if (mainNextBtn) mainNextBtn.click();
-      say('Memutar lagu berikutnya ⏭️');
+      if (!playNextFromRoomQueue()) {
+        const mainNextBtn = document.getElementById('nextBtn');
+        if (mainNextBtn) mainNextBtn.click();
+        say('Memutar lagu berikutnya ⏭️');
+      }
       return;
     }
 
@@ -478,8 +720,7 @@
         if (actionsEl) {
           actionsEl.innerHTML = '<button type="button" class="btn btn-pink btn-xs queue-advance">Majukan</button>';
         }
-        const acceptedCountEl = document.getElementById('queueAcceptedCount');
-        if (acceptedCountEl) acceptedCountEl.textContent = '2 diterima';
+        updateQueueSummary();
         say('Pengajuan lagu diterima ✅');
       }
       return;
@@ -491,7 +732,7 @@
       if (row) {
         row.style.opacity = '0.3';
         row.style.transition = 'opacity 0.3s';
-        setTimeout(() => row.remove(), 300);
+        setTimeout(() => { row.remove(); updateQueueSummary(); }, 300);
         say('Pengajuan lagu ditolak ❌');
       }
       return;
@@ -506,6 +747,7 @@
         if (playingRow && playingRow.nextSibling !== row) {
           list.insertBefore(row, playingRow.nextSibling);
         }
+        updateQueueSummary();
         say('Lagu dimajukan ke antrean berikutnya ⏭️');
       }
       return;
@@ -518,15 +760,18 @@
       if (title && title.trim()) {
         const list = document.getElementById('roomRequestList');
         if (list) {
+          const parsedReq = parseRoomSong(title.trim());
           const newRow = document.createElement('div');
           newRow.className = 'room-request-row';
+          newRow.dataset.song = parsedReq.title;
           newRow.innerHTML = `
             <span class="room-request-avatar pink">DI</span>
-            <div class="room-request-song"><b>${escapeHtml(title.trim())}</b><span>Diajukan @dimas (kamu) · baru saja</span></div>
+            <div class="room-request-song"><b>${escapeHtml(parsedReq.title)} <small>— ${escapeHtml(parsedReq.artist)}</small></b><span>Diajukan @dimas (kamu) · baru saja</span></div>
             <div class="room-request-status waiting"><i class="bi bi-clock"></i> Menunggu</div>
             <div class="room-request-actions"><button type="button" class="btn btn-pink btn-xs queue-accept">Terima</button><button type="button" class="btn btn-outline-pink btn-xs queue-reject">Tolak</button></div>
           `;
           list.appendChild(newRow);
+          updateQueueSummary();
           say(`Lagu "${title.trim()}" berhasil diajukan 🎵`);
         }
       }
@@ -593,14 +838,10 @@
     if (noResult) noResult.classList.toggle('d-none', count > 0);
   });
 
-  // Check URL parameters for room name if on room page
-  if (isRoomPage) {
-    const params = new URLSearchParams(location.search);
-    const customRoom = params.get('room');
-    if (customRoom) {
-      syncRoomInfo(customRoom, 'Host: @dimas (kamu)', customRoom.substring(0, 2).toUpperCase(), 'Evaluasi · Hindia', '4');
-    }
-  }
+  // Check URL parameters for room name
+  const urlParams = new URLSearchParams(location.search);
+  const customRoom = urlParams.get('room');
+  const customSongParam = urlParams.get('song');
 
   // Initial page view trigger
   if (fileName === 'sirkel.html' || fileName === 'sirkel') {
@@ -608,7 +849,43 @@
   } else if (fileName === 'sirkel-sendiri.html') {
     showView('sirkelMine');
   } else if (fileName === 'sirkel-room.html') {
+    const roomTitle = customRoom || 'Kost Mamang';
+    const roomHost = urlParams.get('host') || '@dimas (kamu)';
+    const roomCode = urlParams.get('code') || '#KOST-MAMANG';
+    const roomMembers = urlParams.get('members') || '4 Member';
+    const roomListeners = roomMembers.match(/\d+/)?.[0] || '4';
+    const initialSong = customSongParam || 'Evaluasi - Hindia';
+    const parsed = parseRoomSong(initialSong);
+
+    const codeEl = document.getElementById('roomCodeLabel');
+    if (codeEl) codeEl.textContent = roomCode;
+    const ownerEl = document.getElementById('roomOwnerLabel');
+    if (ownerEl) ownerEl.textContent = roomHost;
+    const memberEl = document.getElementById('roomMemberMeta');
+    if (memberEl) memberEl.textContent = roomMembers;
+
+    syncRoomInfo(roomTitle, `Host: ${roomHost}`, roomTitle.substring(0, 2).toUpperCase(), `${parsed.title} · ${parsed.artist}`, roomListeners);
+    syncRoomQueueForActiveSong(parsed.display, roomHost);
     showView('sirkelRoom');
+    playRoomTrack(parsed.display);
+  } else if (customRoom) {
+    const customHost = urlParams.get('host') || '@hapisganteng';
+    const customSong = customSongParam || 'Peradaban - Feast';
+    const customListeners = urlParams.get('listeners') || '42';
+    const initials = customHost.replace(/^@/, '').substring(0, 2).toUpperCase() || 'HA';
+    const parsed = parseRoomSong(customSong);
+
+    const codeEl = document.getElementById('roomCodeLabel');
+    if (codeEl) codeEl.textContent = '#' + customRoom.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const ownerEl = document.getElementById('roomOwnerLabel');
+    if (ownerEl) ownerEl.textContent = customHost;
+    const memberEl = document.getElementById('roomMemberMeta');
+    if (memberEl) memberEl.textContent = `${customListeners} Pendengar`;
+
+    syncRoomInfo(customRoom, customHost, initials, `${parsed.title} · ${parsed.artist}`, customListeners);
+    syncRoomQueueForActiveSong(parsed.display, customHost);
+    showView('sirkelRoom');
+    playRoomTrack(parsed.display);
   } else {
     showView('sirkelDiscover');
   }

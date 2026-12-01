@@ -62,6 +62,53 @@
 
   const updateGuestInterface = () => {
     if (!document.body || !document.querySelector('.shell')) return;
+    if (!getSession()) {
+      const mobileTopActions = document.querySelector('.mr-topbar .d-flex.align-items-center.gap-2');
+      if (mobileTopActions && !mobileTopActions.querySelector('.guest-login-btn')) {
+        mobileTopActions.innerHTML = '<a class="btn btn-pink btn-sm rounded-pill px-3 guest-login-btn" href="login.html" aria-label="Masuk">Masuk</a>';
+      }
+
+      const guestRight = document.querySelector('.mr-right');
+      const buildGuestTopActions = () => {
+        const actions = document.createElement('div');
+        actions.className = 'd-none d-lg-flex align-items-center justify-content-end gap-3 mb-4 top-actions guest-right';
+        actions.innerHTML = `
+          <a class="btn btn-outline-light rounded-pill px-4 guest-register-btn" href="register.html" aria-label="Daftar">Daftar</a>
+          <a class="btn btn-pink rounded-pill px-4 guest-login-btn" href="login.html" aria-label="Masuk">Masuk</a>
+        `;
+        return actions;
+      };
+      if (guestRight) {
+        const topActions = guestRight.querySelector('.top-actions') || buildGuestTopActions();
+        topActions.innerHTML = buildGuestTopActions().innerHTML;
+        topActions.classList.add('guest-right');
+        guestRight.innerHTML = '';
+        guestRight.appendChild(topActions);
+      }
+
+      const sidebarEl = document.querySelector('.mr-sidebar');
+      if (sidebarEl) {
+        sidebarEl.querySelectorAll('.guest-logged-sidebar').forEach(el => el.remove());
+        sidebarEl.querySelectorAll('a[href="sirkel.html"], a[href="sirkel-kita.html"], a[href="sirkel-sendiri.html"]').forEach(link => link.remove());
+        [...sidebarEl.querySelectorAll('.side-title')].forEach(title => {
+          if (['Koleksi Pribadi', 'Playlistku'].includes(title.textContent.trim())) {
+            title.nextElementSibling?.remove();
+            title.remove();
+          }
+        });
+        sidebarEl.querySelectorAll('.pl-head, #playlists, .plan-badge, .premium, .mt-auto').forEach(el => el.remove());
+      }
+
+      const playerRight = document.querySelector('.player .p-right');
+      if (playerRight) {
+        const volEl = playerRight.querySelector('#vol');
+        while (volEl?.nextElementSibling) {
+          volEl.nextElementSibling.remove();
+        }
+      }
+      document.querySelectorAll('#playerSheet .sheet-react').forEach(el => el.remove());
+      return;
+    }
     const session = getSession();
     const profile = Object.assign({}, session, getProfile());
     const hasAvatar = Boolean(profile.avatar);
@@ -77,59 +124,7 @@
     };
     document.querySelectorAll('.top-actions .avatar, .mobile-profile').forEach(renderAvatar);
 
-    if (!session) {
-      const guestRight = document.querySelector('.mr-right');
-      const buildGuestTopActions = () => {
-        const actions = document.createElement('div');
-        actions.className = 'top-actions';
-        actions.innerHTML = `
-          <a class="btn btn-pink guest-login-btn" href="login.html" aria-label="Masuk">Masuk</a>
-          <a class="btn btn-outline-light guest-register-btn" href="register.html" aria-label="Daftar">Daftar</a>
-        `;
-        return actions;
-      };
-      if (guestRight) {
-        const topActions = guestRight.querySelector('.top-actions');
-        if (topActions) {
-          topActions.innerHTML = buildGuestTopActions().innerHTML;
-          topActions.classList.add('guest-right');
-        } else {
-          guestRight.appendChild(buildGuestTopActions());
-        }
-      }
-
-      const sidebarEl = document.querySelector('.mr-sidebar');
-      if (sidebarEl) {
-        document.querySelectorAll('.guest-logged-sidebar').forEach(el => el.remove());
-      }
-
-      const guestMainNav = document.getElementById('mainNav');
-      if (guestMainNav) {
-        guestMainNav.querySelectorAll('a[href="sirkel.html"]').forEach(link => link.remove());
-        const collectionTitle = [...document.querySelectorAll('.side-title')].find(el => el.textContent.trim() === 'Koleksi Pribadi');
-        if (collectionTitle) {
-          collectionTitle.nextElementSibling?.remove();
-          collectionTitle.remove();
-        }
-        document.querySelectorAll('.pl-head, #playlists, .plan-badge, .premium').forEach(el => el.remove());
-      }
-
-      const removeGuestSidebarSections = [
-        '.side-title', '.d-grid.gap-3.mb-4', '.pl-head', '#playlists',
-        '.plan-badge', '.premium'
-      ];
-      if (/playlist\.html$|playlist\.html\?/.test(location.pathname + location.search)) {
-        const sidebar = document.querySelector('.mr-sidebar');
-        if (sidebar) {
-          const collectionTitle = [...sidebar.querySelectorAll('.side-title')].find(el => el.textContent.trim() === 'Koleksi Pribadi');
-          collectionTitle?.nextElementSibling?.remove();
-          collectionTitle?.remove();
-          [...sidebar.querySelectorAll('.pl-head, #playlists, .plan-badge, .premium')].forEach(el => el.remove());
-        }
-      }
-    }
-
-    const mobileLogin = document.querySelector('.guest-login-btn');
+    const mobileLogin = document.querySelector('.mr-topbar .guest-login-btn');
     if (mobileLogin) {
       mobileLogin.className = 'avatar profile-link mobile-profile';
       mobileLogin.style.width = '38px';
@@ -195,6 +190,7 @@
 
     const topActions = document.querySelector('.top-actions');
     if (topActions) {
+      topActions.classList.remove('guest-right');
       topActions.innerHTML = `
         <button class="icon-btn" data-bell aria-label="Notifikasi"><i class="bi bi-bell"></i><span class="dot"></span></button>
         <a class="profile profile-link" href="profile-new.html">
